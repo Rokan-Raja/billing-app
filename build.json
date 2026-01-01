@@ -1,0 +1,7 @@
+{
+    "android": {
+        "storePassword": "Rokan@123#",
+        "keyPassword": "Rokan@123#",
+        "keyAlias": "mykey"
+    }
+}
