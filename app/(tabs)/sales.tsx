@@ -3,11 +3,12 @@ import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import api from '@/services/api';
 import { ApiResponse, PaginatedData, Product } from '@/services/types';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function SalesScreen() {
+  const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isMoreLoading, setIsMoreLoading] = useState(false);
@@ -16,7 +17,7 @@ export default function SalesScreen() {
   const [search, setSearch] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isInitialMount, setIsInitialMount] = useState(true);
-  const { addToCart, cartItems, updateQuantity, setItemQuantity } = useCart();
+  const { addToCart, cartItems, updateQuantity, setItemQuantity, totalAmount, totalItemsCount } = useCart();
   const { showAlert } = useAuth();
 
   useFocusEffect(
@@ -48,15 +49,15 @@ export default function SalesScreen() {
         showAlert({ title: 'Error', message: response.data.message, type: 'error' });
         return;
       }
-      
+
       const { data, current_page, last_page } = response.data.data;
-      
+
       if (shouldAppend) {
         setProducts(prev => [...prev, ...data]);
       } else {
         setProducts(data);
       }
-      
+
       setPage(current_page);
       setLastPage(last_page);
     } catch (error: any) {
@@ -89,10 +90,10 @@ export default function SalesScreen() {
           <Text style={styles.productName}>{item?.name}</Text>
           <Text style={styles.productPrice}>₹{item?.unit_price} <Text style={styles.bulkInfo}>(Bulk: ₹{item?.bulk_price} if ≥{item?.bulk_threshold})</Text></Text>
         </View>
-        
+
         <View style={styles.quantityContainer}>
-          <TouchableOpacity 
-            style={styles.qtyButton} 
+          <TouchableOpacity
+            style={styles.qtyButton}
             onPress={() => setItemQuantity(item, quantity + 1)}
           >
             <IconSymbol name="plus" size={20} color="#fff" />
@@ -106,8 +107,8 @@ export default function SalesScreen() {
             maxLength={3}
           />
 
-          <TouchableOpacity 
-            style={[styles.qtyButton, styles.minusButton]} 
+          <TouchableOpacity
+            style={[styles.qtyButton, styles.minusButton]}
             onPress={() => setItemQuantity(item, quantity - 1)}
           >
             <IconSymbol name="minus" size={20} color="#fff" />
@@ -150,6 +151,7 @@ export default function SalesScreen() {
         </View>
       ) : (
         <FlatList
+          style={{ flex: 1 }}
           data={products}
           keyExtractor={(item, index) => `${item.id}-${index}`}
           renderItem={renderProductItem}
@@ -167,6 +169,23 @@ export default function SalesScreen() {
           )}
         />
       )}
+
+      {/* Footer "Order Now" Button */}
+      {totalItemsCount > 0 && (
+        <View style={styles.footer}>
+          <View>
+            <Text style={styles.footerText}>Total Items: {totalItemsCount}</Text>
+            <Text style={styles.footerTotal}>₹{totalAmount.toFixed(2)}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.footerButton}
+            onPress={() => router.push('/cart' as any)}
+          >
+            <Text style={styles.footerButtonText}>Order Now</Text>
+            <IconSymbol name="chevron.right" size={20} color="#fff" />
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }
@@ -177,6 +196,23 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#ffc107', // Contrasting color for quick order
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    zIndex: 100,
   },
   centered: {
     flex: 1,
@@ -374,5 +410,43 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 18,
     fontWeight: '700',
+  },
+  footer: {
+    backgroundColor: '#fff',
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#e9ecef',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 10,
+  },
+  footerText: {
+    color: '#6c757d',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  footerTotal: {
+    color: '#28a745',
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  footerButton: {
+    backgroundColor: '#28a745',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  footerButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+    marginRight: 8,
   },
 });

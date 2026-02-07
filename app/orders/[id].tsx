@@ -3,10 +3,11 @@ import { useAuth } from '@/context/AuthContext';
 import { usePrinter } from '@/context/PrinterContext';
 import api from '@/services/api';
 import { ApiResponse } from '@/services/types';
-import { Printer, PrinterConstants } from '@/utils/printer-wrapper';
+import { BLEPrinter } from '@/utils/printer-wrapper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 
 interface OrderItem {
   id: number;
@@ -34,6 +35,7 @@ export default function OrderDetailScreen() {
   const router = useRouter();
   const { savedDevice } = usePrinter();
   const { showAlert } = useAuth();
+  const viewShotRef = React.useRef(null);
 
   useEffect(() => {
     fetchOrderDetails();
@@ -42,13 +44,13 @@ export default function OrderDetailScreen() {
   const fetchOrderDetails = async () => {
     try {
       const response = await api.get<ApiResponse<OrderDetail>>(`/orders/${id}`);
-      
-        if (response.data.error) {
+
+      if (response.data.error) {
         showAlert({ title: 'Error', message: response.data.message, type: 'error' });
         router.back();
         return;
       }
-      
+
       setOrder(response.data.data);
     } catch (error: any) {
       const message = error.response?.data?.message || 'Failed to fetch order details';
@@ -73,52 +75,65 @@ export default function OrderDetailScreen() {
     }
 
     try {
-      const printer = new Printer({
-        target: savedDevice.address,
-        deviceName: savedDevice.name || 'Printer',
+      // 1. Initialize first to ensure adapter exists
+      await BLEPrinter.init();
+
+      // 2. Connect directly
+      await BLEPrinter.connectPrinter(savedDevice.inner_mac_address || (savedDevice as any).address);
+
+      // 3. Print Tamil title as image (for better quality)
+      const tamilImageURI = await captureRef(viewShotRef, {
+        format: 'png',
+        quality: 1.0,
+        result: 'base64',
+      });
+      // @ts-ignore
+      await BLEPrinter.printImageBase64(tamilImageURI, { imageWidth: 384 });
+
+      // 4. Print rest as text (English prints clearly with text mode)
+      let receiptText = '';
+      receiptText += '<C>TAX INVOICE</C>\n';
+      receiptText += '--------------------------------\n';
+      receiptText += `Order ID: #${order?.id}\n`;
+      receiptText += `Date: ${order?.created_at ? new Date(order.created_at).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      }) : ''}\n`;
+      receiptText += '--------------------------------\n';
+
+      // Items
+      order?.items?.forEach((item) => {
+        receiptText += `${item.product?.name}\n`;
+        receiptText += `${item.quantity} x Rs.${parseFloat(item.applied_price).toFixed(2)} = Rs.${parseFloat(item.line_total).toFixed(2)}\n`;
       });
 
-      await printer.addQueueTask(async () => {
-        // Wait for connection
-        await Printer.tryToConnectUntil(
-          printer,
-          (status) => status.online.statusCode === PrinterConstants.TRUE
-        );
+      receiptText += '--------------------------------\n';
+      receiptText += `TOTAL: Rs.${order?.total_amount ? parseFloat(order.total_amount).toFixed(2) : '0.00'}\n`;
+      receiptText += '--------------------------------\n';
+      receiptText += '<C>Thank you!</C>\n';
 
-        await printer.init();
-        
-        // Print Header
-        await printer.addText('கிராமத்து இட்லி கடை');
-        await printer.addFeedLine(1);
-        await printer.addText('TAX INVOICE');
-        await printer.addFeedLine(1);
-        await printer.addText(`Order ID: #${order!.id}`);
-        await printer.addText(`Date: ${new Date(order!.created_at).toLocaleString()}`);
-        await printer.addFeedLine(1);
-        await printer.addText('--------------------------------');
-        
-        // Print Items
-        for (const item of order!.items) {
-          const name = item.product?.name || 'Item';
-          await printer.addText(name);
-          const qtyPrice = `${item.quantity} x ₹${parseFloat(item.applied_price).toFixed(2)}`;
-          const total = `₹${parseFloat(item.line_total).toFixed(2)}`;
-          await printer.addText(`${qtyPrice.padEnd(20)}${total.padStart(12)}`);
-        }
-
-        await printer.addText('--------------------------------');
-        await printer.addFeedLine(1);
-        await printer.addText(`TOTAL: ₹${parseFloat(order!.total_amount).toFixed(2)}`);
-        await printer.addFeedLine(3);
-        await printer.addCut();
-        
-        await printer.sendData();
-        await printer.disconnect();
+      // @ts-ignore
+      await BLEPrinter.printText(receiptText, {
+        encoding: 'CP437',  // Standard encoding for English
+        beep: false,
+        cut: true,
+        tailingLine: true,
+        keepConnection: false
       });
+
+      // 5. Close connection cleanly after printing
+      await new Promise(r => setTimeout(r, 1000));
 
       showAlert({ title: 'Success', message: 'Receipt sent to printer', type: 'success' });
+
+      // Navigate to Sales page
+      router.replace('/(tabs)/sales' as any);
     } catch (error) {
       console.error('Print Error:', error);
+      try { await BLEPrinter.closeConn(); } catch (e) { }
       showAlert({ title: 'Print Error', message: 'Failed to print receipt. Please check connection.', type: 'error' });
     }
   };
@@ -139,9 +154,9 @@ export default function OrderDetailScreen() {
         <View style={styles.receipt}>
           <Text style={styles.tamilTitle}>கிராமத்து இட்லி கடை</Text>
           <Text style={styles.receiptTitle}>TAX INVOICE</Text>
-          
+
           <View style={styles.divider} />
-          
+
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Order ID:</Text>
             <Text style={styles.infoValue}>#{order?.id}</Text>
@@ -181,12 +196,38 @@ export default function OrderDetailScreen() {
         </View>
 
         {Platform.OS !== 'web' && (
-          <TouchableOpacity style={styles.printButton} onPress={handlePrint}>
-            <IconSymbol name="printer.fill" size={24} color="#fff" />
-            <Text style={styles.printButtonText}>Print Receipt</Text>
-          </TouchableOpacity>
+          <View style={styles.actionButtons}>
+            <TouchableOpacity style={styles.printButton} onPress={handlePrint}>
+              <IconSymbol name="printer.fill" size={24} color="#fff" />
+              <Text style={styles.printButtonText}>Print Receipt</Text>
+            </TouchableOpacity>
+          </View>
         )}
       </ScrollView>
+
+      {/* Hidden View - Only Tamil Title (rest printed as text) */}
+      <View
+        ref={viewShotRef}
+        collapsable={false}
+        style={{
+          position: 'absolute',
+          left: -2000,
+          top: 0,
+          width: 384,
+          backgroundColor: '#FFFFFF',
+          padding: 12,
+        }}
+      >
+        <Text style={{
+          fontSize: 28,
+          fontWeight: '900',
+          textAlign: 'center',
+          color: '#000000',
+          letterSpacing: 1,
+        }}>
+          கிராமத்து இட்லி கடை
+        </Text>
+      </View>
     </View>
   );
 }
@@ -284,6 +325,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#adb5bd',
   },
+  actionButtons: {
+    marginTop: 24,
+  },
   printButton: {
     backgroundColor: '#000',
     flexDirection: 'row',
@@ -291,12 +335,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 18,
     borderRadius: 12,
-    marginTop: 24,
   },
   printButtonText: {
     color: '#fff',
     fontSize: 18,
     fontWeight: '700',
     marginLeft: 12,
+  },
+  viewRef: {
+    position: 'absolute',
+    left: -2000,
+    top: 0,
+    width: 384,
+    backgroundColor: '#FFFFFF',
+    padding: 12,
   },
 });

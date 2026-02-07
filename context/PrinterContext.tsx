@@ -2,8 +2,8 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { storage } from '../utils/storage';
 
 interface PrinterDevice {
-  address: string;
-  name?: string;
+  inner_mac_address: string;
+  device_name: string;
 }
 
 interface PrinterContextType {

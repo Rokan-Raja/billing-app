@@ -35,6 +35,8 @@ const MAPPING = {
   'eye.fill': 'visibility',
   'eye.slash.fill': 'visibility-off',
   'info.circle': 'info',
+  'trash.fill': 'delete',
+  'printer.fill': 'print',
 } as IconMapping;
 
 /**

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { storage } from '../utils/storage';
 
-const API_URL = 'https://olive-moose-373478.hostingersite.com/api'; // Standard Laravel local URL
+const API_URL = 'https://billingapp.shop/api'; // Standard Laravel local URL
 
 const api = axios.create({
   baseURL: API_URL,
@@ -32,12 +32,12 @@ api.interceptors.response.use(
   async (error: any) => {
     // Check if the error is 401 and it's NOT from the logout endpoint definition
     const isLogoutRequest = error.config?.url?.endsWith('/logout');
-    
+
     if (error.response && error.response.status === 401 && !isLogoutRequest) {
       // Clear token and user data from storage
       await storage.removeItem('userToken');
       await storage.removeItem('userData');
-      
+
       if (logoutHandler) {
         logoutHandler();
       }

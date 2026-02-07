@@ -1,49 +1,76 @@
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useAuth } from '@/context/AuthContext';
 import { usePrinter } from '@/context/PrinterContext';
-import { usePrintersDiscovery } from '@/utils/printer-wrapper';
+import { BLEPrinter } from '@/utils/printer-wrapper';
 import React, { useEffect } from 'react';
 import {
-    ActivityIndicator,
-    FlatList,
-    Platform,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  FlatList,
+  PermissionsAndroid,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 
 export default function PrinterSettingsScreen() {
   const { savedDevice, saveDevice, removeDevice } = usePrinter();
   const { showAlert } = useAuth();
-  const { start, stop, isDiscovering, printers } = usePrintersDiscovery();
+  const [isDiscovering, setIsDiscovering] = React.useState(false);
+  const [printers, setPrinters] = React.useState<any[]>([]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
-      start();
+      scan();
     }
     return () => {
-      if (Platform.OS !== 'web') {
-        stop();
-      }
     };
   }, []);
 
+  const scan = async () => {
+    setIsDiscovering(true);
+    setPrinters([]);
+    try {
+      if (Platform.OS === 'android') {
+        if (Platform.Version >= 31) {
+          await PermissionsAndroid.requestMultiple([
+            PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+            PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+          ]);
+        } else if (Platform.Version >= 23) {
+          await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+          );
+        }
+      }
+
+      await BLEPrinter.init();
+      const results = await BLEPrinter.getDeviceList();
+      setPrinters(results);
+    } catch (error) {
+      console.warn(error);
+      showAlert({ title: 'Scan Failed', message: 'Could not scan for printers', type: 'error' });
+    } finally {
+      setIsDiscovering(false);
+    }
+  };
+
   const handleSelect = async (device: any) => {
     try {
-      await saveDevice({
-        address: device.target,
-        name: device.deviceName
-      });
+      await BLEPrinter.connectPrinter(device.inner_mac_address);
+      await saveDevice(device);
       showAlert({
         title: 'Success',
-        message: `Printer ${device.deviceName} selected`,
+        message: `Printer ${device.device_name} selected`,
         type: 'success'
       });
     } catch (error) {
+      console.warn(error);
       showAlert({
-        title: 'Selection Failed',
-        message: 'Could not save the printer',
+        title: 'Connection Failed',
+        message: 'Could not connect to the printer',
         type: 'error'
       });
     }
@@ -67,7 +94,7 @@ export default function PrinterSettingsScreen() {
         <Text style={styles.title}>Printer Settings</Text>
         <TouchableOpacity
           style={styles.scanButton}
-          onPress={() => start()}
+          onPress={scan}
           disabled={isDiscovering}
         >
           {isDiscovering ? (
@@ -83,8 +110,8 @@ export default function PrinterSettingsScreen() {
           <View style={styles.cardInfo}>
             <IconSymbol name="printer.fill" size={24} color="#28a745" />
             <View style={{ marginLeft: 12 }}>
-              <Text style={styles.connectedName}>{savedDevice.name || 'Selected Printer'}</Text>
-              <Text style={styles.connectedStatus}>Address: {savedDevice.address}</Text>
+              <Text style={styles.connectedName}>{savedDevice.device_name || 'Selected Printer'}</Text>
+              <Text style={styles.connectedStatus}>Address: {savedDevice.inner_mac_address}</Text>
             </View>
           </View>
           <TouchableOpacity style={styles.disconnectButton} onPress={removeDevice}>
@@ -95,7 +122,7 @@ export default function PrinterSettingsScreen() {
 
       <FlatList
         data={printers}
-        keyExtractor={(item) => item.target}
+        keyExtractor={(item) => item.inner_mac_address}
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.deviceItem}
@@ -103,10 +130,10 @@ export default function PrinterSettingsScreen() {
             disabled={isDiscovering}
           >
             <View style={{ flex: 1 }}>
-              <Text style={styles.deviceName}>{item.deviceName || 'Unknown Device'}</Text>
-              <Text style={styles.deviceAddress}>{item.target}</Text>
+              <Text style={styles.deviceName}>{item.device_name || 'Unknown Device'}</Text>
+              <Text style={styles.deviceAddress}>{item.inner_mac_address}</Text>
             </View>
-            {savedDevice?.address === item.target ? (
+            {savedDevice?.inner_mac_address === item.inner_mac_address ? (
               <IconSymbol name="checkmark.circle.fill" size={20} color="#28a745" />
             ) : (
               <IconSymbol name="chevron.right" size={20} color="#adb5bd" />
