@@ -1,50 +1,95 @@
-# Welcome to your Expo app 👋
+# Billing App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A cross-platform billing and sales mobile app built with Expo and React Native. It supports authenticated product browsing, cart management, orders, sales and reports, printer configuration, and Bluetooth thermal receipt printing.
 
-## Get started
+## Features
 
-1. Install dependencies
+- Secure login and authentication state
+- Product catalog and product management screens
+- Shopping cart and order creation
+- Order listing and order details
+- Sales and report views
+- User profile and settings
+- Thermal receipt printer setup
+- Android, iOS, and web targets
+- Bluetooth and location permissions for supported printing devices
+
+## Technology stack
+
+- Expo 54
+- React Native 0.81
+- React 19
+- Expo Router
+- TypeScript
+- Axios
+- Context API
+- React Native Thermal Receipt Printer
+- Expo Secure Store
+
+## App structure
+
+- `app/` - route-based screens
+- `app/(tabs)/` - main tab navigation
+- `app/orders/[id].tsx` - order details
+- `app/cart.tsx` - cart screen
+- `app/login.tsx` - authentication screen
+- `app/settings/printer.tsx` - receipt printer configuration
+- `context/` - authentication, cart, and printer state
+- `services/` - API client and shared types
+- `assets/` - application images and icons
+
+## Requirements
+
+- Node.js 18 or newer
+- npm
+- Expo CLI via `npx expo`
+- Android Studio and/or Xcode for native development
+- A running billing API, if using the connected backend
+
+## Setup
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/Rokan-Raja/billing-app.git
+   cd billing-app
+   ```
+
+2. Install dependencies:
 
    ```bash
    npm install
    ```
 
-2. Start the app
+3. Start the Expo development server:
 
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+4. Open the app with Expo Go, a simulator, or a development build.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Platform commands
 
 ```bash
-npm run reset-project
+npm run android
+npm run ios
+npm run web
+npm run lint
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## API configuration
 
-## Learn more
+Configure the backend base URL in `services/api.ts` or the app's environment configuration as used by that file. Use HTTPS for production API endpoints.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Thermal printer support
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+The app requests Bluetooth and location permissions on Android for compatible thermal printer discovery and printing. Supported printer models and connection behavior may vary by device and platform.
 
-## Join the community
+## Related repository
 
-Join our community of developers creating universal apps.
+- [Billing backend](https://github.com/Rokan-Raja/billing-backend)
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Author
+
+Built by [Rokan Raja](https://github.com/Rokan-Raja).
